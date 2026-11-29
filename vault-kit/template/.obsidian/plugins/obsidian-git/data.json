@@ -1,0 +1,13 @@
+{
+  "commitMessage": "sync: mobile {{date}}",
+  "autoCommitMessage": "sync: mobile {{date}}",
+  "autoSaveInterval": 5,
+  "autoPushInterval": 0,
+  "autoPullInterval": 5,
+  "autoPullOnBoot": true,
+  "pullBeforePush": true,
+  "disablePush": false,
+  "syncMethod": "rebase",
+  "differentIntervalCommitAndPush": false,
+  "showStatusBar": true
+}

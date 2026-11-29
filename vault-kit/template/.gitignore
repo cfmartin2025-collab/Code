@@ -1,0 +1,19 @@
+# Per-device Obsidian state (changes constantly, causes conflicts)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+
+# Sync tooling output (local only)
+.vault/sync.log
+SYNC-CONFLICT.md
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Never sync secrets
+.env
+*.key
+*.pem

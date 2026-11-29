@@ -1,0 +1,9 @@
+# Normalize line endings so Windows and iOS don't fight over every file
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.zip binary
+*.xlsx binary
+*.docx binary
