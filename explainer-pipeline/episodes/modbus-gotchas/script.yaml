@@ -1,0 +1,732 @@
+# =====================================================================================
+#  WHY WON'T IT TALK?  —  EP 01: MODBUS GOTCHAS
+#  All sites, devices, tags, and values are FICTIONAL.
+# =====================================================================================
+#
+#  VERIFY — confirm (or correct) each item before a --final build.
+#  Set status: confirmed | changed (+ note). Any "open" item = DRAFT watermark on the MP4.
+#
+verify:
+  - id: V1
+    where: "Scenes 04, 05"
+    claim: "Modicon-style references (4xxxx = holding, 1-based offset, so 40001 = wire address 0; 6-digit 4xxxxx goes up to 465536) are a widely used documentation convention, not part of the Modbus protocol spec. Vendors differ in which form their manuals and drivers use."
+    status: open
+  - id: V2
+    where: "Scene 07"
+    claim: "The labels ABCD / CDAB / BADC / DCBA and the names 'word swap' and 'byte swap' are common but not standardized. Some drivers and gateways use different names or describe the same order the opposite way. The on-screen names are generic."
+    status: open
+  - id: V3
+    where: "Scene 09"
+    claim: "Narration says 'many drivers and gateways have a word-swap setting'. This is a generic claim, not tied to any product. Confirm you're OK with the wording."
+    status: open
+  - id: V4
+    where: "Scene 09"
+    claim: "The code on screen is labeled PSEUDO-CODE and is not valid Logix ST. If you want a real Logix example (e.g. COP INT[2] -> REAL), it needs your confirmation of word order in memory on your firmware before it goes on screen."
+    status: open
+  - id: V5
+    where: "Scene 15"
+    claim: "Device turnaround of about 30 ms is a made-up illustrative number. Real devices vary widely, and the narration says to check yours."
+    status: open
+  - id: V6
+    where: "Scene 13"
+    claim: "Exception 01 example: 'function code 4 to a device that only has holding registers'. This is typical, but some devices answer 02 or don't answer at all. The narration hedges with 'classic', not 'always'."
+    status: open
+  - id: V7
+    where: "Scene 16"
+    claim: "With a too-short timeout, a late reply can get matched to the next request 'on some masters'. RTU frames have no transaction ID, so this depends on the master's checks."
+    status: open
+  - id: V8
+    where: "Scene 16"
+    claim: "'Back off from offline devices' is presented as something some masters support ('if your master supports it'). The feature name and behavior vary by vendor."
+    status: open
+  - id: V9
+    where: "Scene 11"
+    claim: "'Some devices put the same values in both the holding and input tables; plenty don't.' This is device-dependent and stated generically."
+    status: open
+  - id: V10
+    where: "Pipeline / voice"
+    claim: "The Kokoro-82M model is Apache-2.0. Confirm the am_michael voice pack is fine for a monetized channel before publishing."
+    status: open
+
+episode:
+  id: ep01-modbus-gotchas
+  series: "Why Won't It Talk?"
+  number: 1
+  title: "Modbus Gotchas"
+  subtitle: "Five ways a healthy link delivers the wrong number"
+
+voice:
+  engine: kokoro
+  voice: am_michael      # try: am_fenrir, am_puck, bm_george, bm_lewis
+  speed: 1.0
+  lang: en-us
+
+timing:
+  gap: 0.45      # seconds between narration lines
+  leadIn: 0.6
+  tail: 1.0
+
+thumbnail:
+  headline: "COMMS OK.\n|DATA WRONG."
+  sub: "5 MODBUS GOTCHAS"
+  badge: "EP 01"
+  mood: alarmed
+  bgCode:
+    - "40001  16#0465   1125"
+    - "40002  16#01E0    480"
+    - "40101  16#449C  17564"
+    - "40102  16#4000  16384"
+    - "30001  EXC 02  ILLEGAL"
+    - "TX 01 03 00 63 00 02"
+    - "RX 01 83 02"
+
+youtube:
+  title: "Modbus Gotchas: Comms OK, Data Wrong (Why Won't It Talk? Ep 01)"
+  description: |
+    The comm light is green and the numbers are garbage. Five Modbus gotchas that cause most "it's talking but it's wrong" calls, how to spot each one fast, and where to fix it.
+
+    - 0-based vs 1-based addressing (40001 vs address 0)
+    - 32-bit float word/byte order (and why it passes the bench test)
+    - Signed vs unsigned 16-bit
+    - Holding vs input registers, function codes, exception codes
+    - Polling math, timeouts, and the one dead device that slows down every other device on the bus
+
+    For working PLC / I&E techs. No intro to "what is Modbus."
+  tags: [modbus, modbus rtu, modbus tcp, plc, scada, industrial automation, controls, troubleshooting, rs-485]
+
+# -------------------------------------------------------------------------------------
+# Narration markup:  {shown|spoken}  caption vs. TTS text  ·  [[n]] switch visual to step n
+# Each narration line = one TTS clip. Keep lines to 1–2 sentences.
+# -------------------------------------------------------------------------------------
+scenes:
+
+  # ---------------------------------------------------------------- COLD OPEN
+  - id: 01-cold-open
+    chapter: "Cold open: comms OK, data wrong"
+    component: HmiTiles
+    props:
+      site: "SITE 01 — COMPRESSOR SKID"
+      tiles:
+        - { tag: "CMP01_DISCH_PRESS", label: "Discharge Pressure", value: "2.00", units: "PSI", truth: "1,250.0", cause: "Float word order" }
+        - { tag: "CMP01_SUCT_TEMP", label: "Suction Temperature", value: "6,548.6", units: "°F", truth: "-5.0", cause: "Signed vs unsigned" }
+        - { tag: "TK01_LEVEL", label: "Tank 01 Level", value: "48.0", units: "in", truth: "112.5", cause: "Off-by-one address" }
+      steps:
+        - { show: 3 }
+        - { flag: [0] }
+        - { flag: [0, 1] }
+        - { flag: [0, 1, 2] }
+        - { banner: "Comms: **OK**.  Data: **wrong**." }
+    mascot:
+      - { step: 4, mood: alarmed, say: "Green light. Bad data." }
+    narration:
+      - "{Site 01|Site zero one}. Compressor skid. The comm status is green, every device is answering, and nobody has touched the program in a week."
+      - text: "Discharge pressure reads two {PSI|P S I}. The compressor is loaded and running. That number is wrong."
+        step: 1
+      - text: "Suction temperature reads sixty-five hundred degrees. Also wrong."
+        step: 2
+      - text: "And tank level reads forty-eight inches. Perfectly reasonable. Also wrong."
+        step: 3
+      - text: "Three bad numbers. Zero comm alarms. That's the Modbus special: the link is fine and the data is garbage."
+        step: 4
+      - "Today: five gotchas behind most of these calls, how to spot each one fast, and where to fix it."
+
+  # ---------------------------------------------------------------- TITLE
+  - id: 02-title
+    chapter: false
+    component: TitleCard
+    minDuration: 4
+    props:
+      series: "Why Won't It Talk?"
+      episode: "EPISODE 01"
+      title: "Modbus Gotchas"
+      subtitle: "Five ways a healthy link delivers the wrong number"
+    narration:
+      - "Why Won't It Talk. Episode one. Modbus gotchas."
+
+  # ---------------------------------------------------------------- ROADMAP
+  - id: 03-roadmap
+    chapter: "The five gotchas"
+    title: "The five gotchas"
+    component: BulletList
+    props:
+      items:
+        - { text: "Addressing: 0-based vs 1-based", sub: "40001, 400001, or address 0?" }
+        - { text: "32-bit floats: word & byte order", sub: "two registers, four ways to read them" }
+        - { text: "Signed vs unsigned 16-bit", sub: "-50 or 65,486?" }
+        - { text: "Holding vs input registers", sub: "function codes and exception codes" }
+        - { text: "Polling rate & timeouts", sub: "the one that makes everything intermittent" }
+      steps:
+        - { show: 0 }
+        - { show: 1 }
+        - { show: 2 }
+        - { show: 3 }
+        - { show: 4 }
+        - { show: 5 }
+    narration:
+      - text: "One. Addressing. Is it register forty thousand one, or register zero?"
+        step: 1
+      - text: "Two. Thirty-two bit floats, and which word goes first."
+        step: 2
+      - text: "Three. Signed versus unsigned."
+        step: 3
+      - text: "Four. Holding versus input registers, and the function codes behind them."
+        step: 4
+      - text: "Five. Polling rate and timeouts. The one that makes everything intermittent."
+        step: 5
+
+  # ---------------------------------------------------------------- GOTCHA 1
+  - id: 04-addressing
+    chapter: "1. Addressing: 0-based vs 1-based"
+    kicker: "GOTCHA 1 / 5"
+    title: "Addressing: 40001 is not on the wire"
+    component: RegisterTable
+    props:
+      caption: "Holding registers — same register, different names"
+      columns: ["Reference (docs)", "Table", "Wire address (PDU)"]
+      widths: [420, 520, 460]
+      mono: [0, 2]
+      rows:
+        - ["40001", "Holding register", "0"]
+        - ["40002", "Holding register", "1"]
+        - ["40100", "Holding register", "99"]
+        - ["400001", "Holding (6-digit)", "0"]
+        - ["465536", "Holding (6-digit)", "65535"]
+      steps:
+        - { show: 0 }
+        - { show: 1, highlight: { "0": accent }, cells: { "0,2": accent } }
+        - { show: 3, highlight: { "0": accent, "2": data }, cells: { "2,2": data } }
+        - { show: 5, highlight: { "0": accent, "3": accent }, cells: { "3,2": accent }, note: "Same register. Three names. Every manual, driver, and HMI picks one." }
+    narration:
+      - "Modbus on the wire has no idea what forty thousand one means. The request carries a plain sixteen-bit address. Zero through sixty-five thousand five hundred thirty-five."
+      - text: "Forty thousand one is a documentation convention. The leading four means holding register, and the rest is a one-based offset. [[1]]So forty thousand one is address zero on the wire."
+      - text: "Forty thousand one hundred is address ninety-nine."
+        step: 2
+      - text: "Run out of digits and you get six-digit references. Four hundred thousand one is still address zero."
+        step: 3
+      - "Same register, three names, and every manual, driver, and H M I picks a different one."
+
+  - id: 05-off-by-one
+    chapter: false
+    kicker: "GOTCHA 1 / 5"
+    title: "Off by one: the neighbor's value"
+    component: RegisterTable
+    props:
+      caption: "Fictional tank monitor — register map"
+      columns: ["Ref", "Wire addr", "Point", "Raw"]
+      widths: [220, 260, 620, 240]
+      mono: [0, 1, 3]
+      rows:
+        - ["40001", "0", "TK01 Level (in × 10)", "1125"]
+        - ["40002", "1", "TK01 Temp (°F × 10)", "480"]
+        - ["40003", "2", "TK01 Status bits", "3"]
+        - ["40004", "3", "TK02 Level (in × 10)", "873"]
+      steps:
+        - {}
+        - { highlight: { "0": ok }, tag: { "0": "wanted" } }
+        - { highlight: { "0": ok, "1": bad }, tag: { "0": "wanted", "1": "got" }, note: "Manual says **register 1**. Driver wanted a **wire address**. Typed 1, read address 1." }
+    mascot:
+      - { step: 2, mood: judging, say: "Off by one. Every. Time." }
+    narration:
+      - "Here's a fictional tank monitor. The manual lists level at register one."
+      - text: "Register one, one-based, is wire address zero. Eleven twenty-five, scaled by ten. One hundred twelve and a half inches."
+        step: 1
+      - text: "But this driver field wanted the zero-based wire address. You typed one. It read address one. That's temperature. Forty-eight point oh."
+        step: 2
+      - "Temperature is a believable number, so nothing alarms. It just quietly lies."
+      - "The tell for off-by-one: values that are plausible, but belong to the neighbor."
+
+  - id: 06-prove-address
+    chapter: false
+    kicker: "GOTCHA 1 / 5"
+    title: "Prove it in a minute"
+    component: BulletList
+    props:
+      items:
+        - { text: "Find a register you already know", sub: "firmware version, serial number, a value on the local display" }
+        - { text: "Read a window around it: target −2 to +2", sub: "if your known value shows up one slot over, you're off by one" }
+        - { text: "Only write a test value where it's safe", sub: "bench, or a documented spare register. Never a live setpoint." }
+        - { text: "Note which convention each tool uses", sub: "manual, driver, HMI, test master — write it on the drawing" }
+      steps:
+        - { show: 1 }
+        - { show: 2 }
+        - { show: 3, active: 2 }
+        - { show: 4, active: -1 }
+    mascot:
+      - { step: 2, mood: judging, say: "A live setpoint is **not** a test register." }
+      - { step: 3, hide: true }
+    narration:
+      - "To prove it, find a register whose value you already know. Firmware version, a serial number, something you can read on the device's own display."
+      - text: "Read a small window around it, two below to two above. If your known value lands one slot over, you have your answer."
+        step: 1
+      - text: "If you have to write a test value, do it on the bench or in a register the manual says is spare. Not a live setpoint on a running compressor."
+        step: 2
+      - text: "Then write down which convention each tool uses. The next tech will thank you, or at least not curse you."
+        step: 3
+
+  # ---------------------------------------------------------------- GOTCHA 2
+  - id: 07-float-order
+    chapter: "2. 32-bit floats: word order"
+    kicker: "GOTCHA 2 / 5"
+    title: "32-bit floats: which word first?"
+    component: ByteOrder
+    props:
+      value: 1250.0
+      units: "PSI"
+      regLabels: ["40101", "40102"]
+      orderNames: { ABCD: "no swap", CDAB: "word swap", BADC: "byte swap", DCBA: "word + byte swap" }
+      steps:
+        - {}
+        - { bytes: true }
+        - { registers: true }
+        - { orders: 4 }
+        - { pick: CDAB, correct: ABCD, note: "Labels vary by vendor. Same four bytes, four answers." }
+    mascot:
+      - { step: 4, mood: alarmed, say: "2.004 PSI. Totally fine." }
+    narration:
+      - "A Modbus register is sixteen bits. A float is thirty-two. So every float rides in two registers, and the Modbus spec doesn't say which one goes first."
+      - text: "Take twelve hundred fifty {PSI|P S I}. As an {IEEE|I triple E} float that's four bytes. Call them A, B, C, and D."
+        step: 1
+      - text: "The device puts A B in the first register and C D in the second."
+        step: 2
+      - text: "Now decode those same four bytes all four ways a driver might."
+        step: 3
+      - text: "If the device and the master disagree on which word comes first, you get C D A B. And twelve hundred fifty becomes two point oh oh four."
+        step: 4
+      - "That's our discharge pressure. Not garbage. Worse. A believable wrong number."
+
+  - id: 08-bench-trap
+    chapter: false
+    kicker: "GOTCHA 2 / 5"
+    title: "Why it passes the bench test"
+    component: DataTable
+    props:
+      caption: "Same device, word-swapped read (CDAB)"
+      columns: ["Actual", "Raw words", "Read as CDAB", "HMI shows"]
+      widths: [260, 420, 460, 300]
+      mono: [0, 1, 2, 3]
+      rows:
+        - ["0.0", "0000 0000", "0.0", "0.00"]
+        - ["1.0", "3F80 0000", "2.28 × 10^-41", "0.00"]
+        - ["850.0", "4454 8000", "-2.45 × 10^-41", "-0.00"]
+        - ["1250.0", "449C 4000", "2.004", "2.00"]
+        - ["123.45", "42F6 E666", "-2.72 × 10^23", "####"]
+      steps:
+        - { show: 1, highlight: { "0": ok } }
+        - { show: 2, highlight: { "1": warn } }
+        - { show: 3, highlight: { "2": warn } }
+        - { show: 4, highlight: { "3": bad } }
+        - { show: 5, highlight: { "4": accent }, note: "Test with an **ugly** number: all four bytes different." }
+    mascot:
+      - { step: 4, mood: smug, say: "Test with ugly numbers." }
+    narration:
+      - "Here's why this survives commissioning. On the bench, pressure is zero. Zero reads as zero in every byte order. Test passes."
+      - text: "Round numbers are worse. One point oh has a low word of all zeros. Swap the words and you get a number so tiny the H M I shows zero."
+        step: 1
+      - text: "Eight fifty, same thing. Low word is zero, reads as zero."
+        step: 2
+      - text: "Twelve fifty has a non-zero low word, so now you finally see it. Two point oh oh. In the field. Loaded."
+        step: 3
+      - text: "So test with an ugly number, like one twenty-three point four five, where all four bytes are different. Then compare against the device's own display."
+        step: 4
+
+  - id: 09-float-fix
+    chapter: false
+    kicker: "GOTCHA 2 / 5"
+    title: "Fix it once, at the edge"
+    component: CodeBlock
+    props:
+      title: "float_rebuild.st"
+      tag: "PSEUDO-CODE"
+      lines:
+        - "// Raw[0], Raw[1] = the two 16-bit registers, exactly as received"
+        - "// This device sends the LOW word first (CDAB)"
+        - "Hi := Raw[1];"
+        - "Lo := Raw[0];"
+        - ""
+        - "// Rebuild the 32-bit pattern, high word first"
+        - "Bits := SHL(UINT_TO_UDINT(Hi), 16) OR UINT_TO_UDINT(Lo);"
+        - ""
+        - "// Reinterpret the bits. NOT a numeric conversion."
+        - "DischPress := BITS_AS_REAL(Bits);"
+      steps:
+        - { show: 0, note: "Best fix: the driver / gateway **word-swap** setting, if it has one." }
+        - { show: 4, highlight: [2, 3], note: "" }
+        - { show: 7, highlight: [6] }
+        - { show: 10, highlight: [8, 9] }
+        - { highlight: [], note: "One place per data path. Gateway **or** PLC, never both." }
+    narration:
+      - "Best fix: many drivers and gateways have a word swap setting per block. If yours does, use it, and fix it there."
+      - text: "If you have to do it in logic, swap the two words first."
+        step: 1
+      - text: "Rebuild the thirty-two bit pattern."
+        step: 2
+      - text: "Then reinterpret those bits as a real. The classic mistake is a numeric conversion, which gives you a big integer, not the float."
+        step: 3
+      - text: "And fix it in exactly one place. Swap half your floats in the gateway and half in the P L C, and the next tech gets to find out the hard way."
+        step: 4
+
+  # ---------------------------------------------------------------- GOTCHA 3
+  - id: 10-signed
+    chapter: "3. Signed vs unsigned"
+    kicker: "GOTCHA 3 / 5"
+    title: "Signed vs unsigned"
+    component: BitField
+    props:
+      raw: 65486        # 16#FFCE = -50 as INT
+      scale: 10
+      units: "°F"
+      label: "CMP01 suction temp register"
+      steps:
+        - {}
+        - { bits: true }
+        - { unsigned: true }
+        - { scaled: true }
+        - { signBit: true }
+        - { signed: true, note: "Same 16 bits. The **data type** decides the number." }
+    mascot:
+      - { step: 5, mood: smug, say: "Two's complement isn't optional." }
+    narration:
+      - "Gotcha three. A sixteen-bit register is just sixteen bits. Whether it's signed is something you decide."
+      - text: "Suction temperature is minus five degrees, scaled by ten. So the device sends minus fifty. In hex, F F C E."
+        step: 1
+      - text: "Read it as unsigned and that's sixty-five thousand, four hundred eighty-six."
+        step: 2
+      - text: "Divide by ten. Sixty-five hundred forty-eight degrees."
+        step: 3
+      - text: "The top bit is the sign bit. In two's complement, set means negative."
+        step: 4
+      - text: "Read it as a signed integer and you get minus fifty. Minus five point oh. Correct."
+        step: 5
+      - "The tell: values near sixty-five thousand that should be small negatives. And it only shows up below zero, so it waits for the first cold morning."
+      - "Fix: match the data type to the register map. Signed for anything that can go negative, and get the sign right before you scale."
+
+  # ---------------------------------------------------------------- GOTCHA 4
+  - id: 11-tables
+    chapter: "4. Holding vs input registers"
+    kicker: "GOTCHA 4 / 5"
+    title: "Holding vs input registers"
+    component: SplitCompare
+    props:
+      left:
+        title: "Holding registers"
+        sub: "4xxxx"
+        tone: data
+        items: ["Read: `FC03`", "Write: `FC06` single, `FC16` multiple", "Read / write", "Setpoints, config — often process values too"]
+      right:
+        title: "Input registers"
+        sub: "3xxxx"
+        tone: violet
+        items: ["Read: `FC04`", "No write function code exists", "Read-only by definition", "Typically measurements"]
+      steps:
+        - { left: 0, right: 0 }
+        - { left: 4, right: 0 }
+        - { right: 4 }
+        - { note: "Some devices mirror data in both tables. Many don't. **The register map decides.**" }
+    narration:
+      - "Gotcha four. Modbus has four data tables, and each one has its own function codes."
+      - text: "Holding registers. Read with function code three. Write with six for one register, or sixteen for a block."
+        step: 1
+      - text: "Input registers. Read with function code four. Read-only, by definition."
+        step: 2
+      - text: "Some devices put the same values in both tables. Plenty don't. If the map says three x and your driver sends function code three, you're asking a different table."
+        step: 3
+      - "Best case, the device tells you so."
+
+  - id: 12-exception-frame
+    chapter: false
+    kicker: "GOTCHA 4 / 5"
+    title: "When the device says no"
+    component: FrameBytes
+    props:
+      frames:
+        - label: "Request — read holding registers"
+          dir: req
+          bytes:
+            - { v: "01", label: "Unit ID" }
+            - { v: "03", label: "FC03" }
+            - { v: "00", label: "Addr hi" }
+            - { v: "63", label: "Addr lo (99)" }
+            - { v: "00", label: "Qty hi" }
+            - { v: "02", label: "Qty lo" }
+            - { v: "CRC", label: "CRC (2 bytes)", span: 2 }
+        - label: "Exception response"
+          dir: resp
+          tone: bad
+          bytes:
+            - { v: "01", label: "Unit ID" }
+            - { v: "83", label: "FC + 0x80" }
+            - { v: "02", label: "Exception code" }
+            - { v: "CRC", label: "CRC (2 bytes)", span: 2 }
+      steps:
+        - { show: 1 }
+        - { highlight: { "0": [2, 3] } }
+        - { show: 2, highlight: { "1": [1, 2] }, color: bad }
+        - { note: "An exception is **good news**: wiring, baud, and unit ID are fine." }
+    narration:
+      - "Here's an {RTU|R T U} read. Unit one, function code three, quantity two."
+      - text: "Starting address ninety-nine. That's forty thousand one hundred."
+        step: 1
+      - text: "If the device doesn't like the request, it answers with the function code plus hex eighty. So eighty-three. Then an exception code."
+        step: 2
+      - text: "That's good news. An exception means the wiring, baud rate, and unit ID are fine. The device heard you, and said no."
+        step: 3
+
+  - id: 13-exception-codes
+    chapter: false
+    kicker: "GOTCHA 4 / 5"
+    title: "Exception codes, decoded"
+    component: DataTable
+    props:
+      columns: ["Code", "Name", "Usually means"]
+      widths: [160, 440, 860]
+      mono: [0]
+      fontSize: 32
+      rows:
+        - ["01", "Illegal Function", "Function code not supported for that table"]
+        - ["02", "Illegal Data Address", "Off-by-one at block end, wrong table, past last register"]
+        - ["03", "Illegal Data Value", "Usually the quantity: too many registers per read"]
+        - ["04", "Server Device Failure", "Device hit an error processing the request"]
+        - ["—", "No response", "Unit ID, baud/parity, wiring, or timeout too short"]
+      steps:
+        - { show: 0 }
+        - { show: 1, highlight: { "0": accent } }
+        - { show: 2, highlight: { "1": accent } }
+        - { show: 3, highlight: { "2": accent }, note: "Spec cap: **125 registers** per FC03 / FC04 read. Many devices allow fewer." }
+        - { show: 5, highlight: { "4": bad }, note: "No response is a **different problem** than an exception." }
+    mascot:
+      - { step: 4, mood: thinking, say: "Silence ≠ exception." }
+    narration:
+      - "Four exception codes cover most of what you'll see."
+      - text: "Zero one, illegal function. The device doesn't support that function code. The classic is function code four to a device that only has holding registers."
+        step: 1
+      - text: "Zero two, illegal data address. The most common one. Off by one at the end of a block, the wrong table, or reading past the last register."
+        step: 2
+      - text: "Zero three, illegal data value. Usually the quantity. The spec caps a register read at one hundred twenty-five, and plenty of devices cap it lower."
+        step: 3
+      - text: "No response at all is a different problem. Unit ID, baud, parity, wiring, or a timeout that's too short."
+        step: 4
+
+  # ---------------------------------------------------------------- GOTCHA 5
+  - id: 14-polling-bus
+    chapter: "5. Polling rate & timeouts"
+    kicker: "GOTCHA 5 / 5"
+    title: "One bus, one conversation"
+    component: NetworkDiagram
+    props:
+      bus: { y: 0.42, x1: 0.02, x2: 0.98, label: "RS-485  9600 8N1" }
+      devices:
+        - { id: gw, label: "GW-01", sub: "RTU master", kind: gateway, x: 0.5, y: 0.0 }
+        - { id: u1, label: "Unit 1", sub: "flow meter", kind: meter, x: 0.0, y: 0.85 }
+        - { id: u2, label: "Unit 2", sub: "tank mon.", kind: rtu, x: 0.2, y: 0.85 }
+        - { id: u3, label: "Unit 3", sub: "VFD", kind: vfd, x: 0.4, y: 0.85 }
+        - { id: u4, label: "Unit 4", sub: "analyzer", kind: rtu, x: 0.6, y: 0.85 }
+        - { id: u5, label: "Unit 5", sub: "VFD", kind: vfd, x: 0.8, y: 0.85 }
+        - { id: u6, label: "Unit 6", sub: "meter", kind: meter, x: 1.0, y: 0.85 }
+      steps:
+        - { show: 7 }
+        - { packets: [{ to: u2, label: "?" }, { to: u5, back: true, color: ok, label: "data" }] }
+        - { dead: [u4], packets: [] }
+        - { packets: [{ to: u4, color: bad, speed: 2.4 }], highlight: [u1, u2, u3, u5, u6], note: "Everyone else waits **too**." }
+    mascot:
+      - { step: 3, mood: alarmed, say: "Nobody home. Ask again." }
+    narration:
+      - "Gotcha five. Polling. On {RS-485|R S four eighty-five} there's one master and one conversation at a time. Every device waits its turn."
+      - text: "The master asks, the device answers, then the next one. The time for one full lap of the bus is your real update rate, whatever the poll setting says."
+        step: 1
+      - text: "Now one device dies. Unplugged, wrong address, doesn't matter."
+        step: 2
+      - text: "Every lap, the master asks it, waits out the whole timeout, then retries. And every other device on the bus waits too."
+        step: 3
+
+  - id: 15-polling-math
+    chapter: false
+    kicker: "GOTCHA 5 / 5"
+    title: "Do the math once"
+    component: CalcSteps
+    props:
+      title: "Read 10 holding registers @ 9600 baud, 8N1"
+      lines:
+        - { label: "Bits per character", expr: "1 start + 8 data + 1 stop", result: "10 bits" }
+        - { label: "Characters per second", expr: "9600 ÷ 10", result: "960 /s" }
+        - { label: "Request frame", expr: "1+1+2+2+2", result: "8 bytes" }
+        - { label: "Response frame", expr: "1+1+1+20+2", result: "25 bytes" }
+        - { label: "Time on the wire", expr: "33 ÷ 960", result: "≈ 34 ms" }
+        - { label: "Silent gaps (3.5 char × 2)", expr: "7 ÷ 960", result: "≈ 7 ms" }
+        - { label: "Device turnaround (example)", expr: "check yours", result: "≈ 30 ms" }
+        - { label: "**One transaction**", expr: "", result: "≈ 72 ms" }
+      steps:
+        - { show: 2 }
+        - { show: 4 }
+        - { show: 5, highlight: [4] }
+        - { show: 6, highlight: [] }
+        - { show: 7 }
+        - { show: 8, highlight: [7], note: "6 devices × 3 blocks = 18 transactions ≈ **1.3 s per lap**" }
+    narration:
+      - "Do the math once and you'll stop guessing. Ninety-six hundred baud, {8N1|eight N one}, is ten bits per character. Nine hundred sixty characters a second."
+      - text: "Reading ten registers is an eight byte request and a twenty-five byte response."
+        step: 1
+      - text: "Thirty-three bytes on the wire. About thirty-four milliseconds."
+        step: 2
+      - text: "Add the required silent gaps between frames."
+        step: 3
+      - text: "Plus however long the device takes to answer. Thirty milliseconds is an example. Check yours."
+        step: 4
+      - text: "Call it seventy-two milliseconds per transaction. Six devices, three blocks each, is eighteen transactions. About one point three seconds a lap, before anything goes wrong."
+        step: 5
+      - "Even parity adds a bit per character. Eleven instead of ten. It adds up."
+
+  - id: 16-polling-timeline
+    chapter: false
+    kicker: "GOTCHA 5 / 5"
+    title: "One dead device, everybody's problem"
+    component: TimingBar
+    props:
+      axisMs: 11000
+      tickMs: 1000
+      budgetMs: 5000
+      budgetLabel: "5 s stale alarm"
+      rows:
+        - label: "Healthy lap"
+          total: "1.3 s"
+          segments:
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+        - label: "Unit 4 offline"
+          total: "10.1 s"
+          segments:
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 9000, color: bad, label: "Unit 4: 3 blocks × 3 tries × 1 s timeout = 9 s" }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+        - label: "With offline backoff"
+          total: "2.1 s"
+          segments:
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+            - { ms: 1000, color: warn, label: "1 try → skip" }
+            - { ms: 216, color: ok }
+            - { ms: 216, color: ok }
+      steps:
+        - { show: 1 }
+        - { show: 2 }
+        - { budget: true }
+        - { show: 3, note: "Timeout = slowest real reply + margin. Fewer retries. Bigger blocks." }
+        - { note: "Too-short timeout: **intermittent** failures, sometimes worse." }
+    mascot:
+      - { step: 1, mood: alarmed, say: "Nine seconds. Per lap." }
+      - { step: 3, hide: true }
+    narration:
+      - "Here's that on a timeline. Healthy lap, about one point three seconds."
+      - text: "Now unit four is dead. One second timeout, two retries, three blocks. That's nine seconds of waiting on a device that isn't there. Every lap."
+        step: 1
+      - text: "If your stale data alarm is five seconds, the healthy devices start alarming too. Now you're troubleshooting the wrong boxes."
+        step: 2
+      - text: "The fixes. Size the timeout to the slowest real reply plus margin, not a round number. Fewer retries. Bigger blocks, fewer transactions. And if your master supports it, back off from devices that are offline."
+        step: 3
+      - text: "And don't overcorrect. A timeout shorter than the device's real response time gives you intermittent failures, and on some masters a late reply gets matched to the next request. That one looks like random garbage."
+        step: 4
+
+  # ---------------------------------------------------------------- RECAP
+  - id: 17-recap
+    chapter: "Recap: the field flowchart"
+    title: "Comms OK, value wrong?"
+    component: Flowchart
+    props:
+      nodeW: 300
+      nodeH: 130
+      cols: 5
+      rows: 3
+      nodes:
+        - { id: s, text: "Comms OK. Value wrong.", kind: start, col: 2, row: 0 }
+        - { id: d1, text: "Plausible, but the neighbor's value?", kind: decision, col: 0, row: 1 }
+        - { id: a1, text: "**Addressing** 0- vs 1-based", kind: action, col: 0, row: 2 }
+        - { id: d2, text: "Absurd, or stuck near zero?", kind: decision, col: 1, row: 1 }
+        - { id: a2, text: "**Float** word order", kind: action, col: 1, row: 2 }
+        - { id: d3, text: "≈ 65,000 instead of negative?", kind: decision, col: 2, row: 1 }
+        - { id: a3, text: "**Signed** vs unsigned", kind: action, col: 2, row: 2 }
+        - { id: d4, text: "Exception 01 / 02 / 03?", kind: decision, col: 3, row: 1 }
+        - { id: a4, text: "**Table**, function code, range", kind: action, col: 3, row: 2 }
+        - { id: d5, text: "Intermittent, slow, stale?", kind: decision, col: 4, row: 1 }
+        - { id: a5, text: "**Polling** math & timeouts", kind: action, col: 4, row: 2 }
+      edges:
+        - { from: s, to: d1 }
+        - { from: s, to: d2 }
+        - { from: s, to: d3 }
+        - { from: s, to: d4 }
+        - { from: s, to: d5 }
+        - { from: d1, to: a1, label: "yes" }
+        - { from: d2, to: a2, label: "yes" }
+        - { from: d3, to: a3, label: "yes" }
+        - { from: d4, to: a4, label: "yes" }
+        - { from: d5, to: a5, label: "yes" }
+      steps:
+        - { show: 1 }
+        - { show: 3, active: [s, d1, a1] }
+        - { show: 5, active: [s, d2, a2] }
+        - { show: 7, active: [s, d3, a3] }
+        - { show: 9, active: [s, d4, a4] }
+        - { show: 11, active: [s, d5, a5] }
+        - { active: [] }
+    narration:
+      - "So here's the field version. Comms are OK, the value is wrong. Ask five questions."
+      - text: "Plausible, but it belongs to the neighbor? Addressing."
+        step: 1
+      - text: "Absurd, or stuck near zero? Float word order."
+        step: 2
+      - text: "Sixty-five thousand something where you expected a negative? Signed versus unsigned."
+        step: 3
+      - text: "Getting exception codes? Table, function code, or range."
+        step: 4
+      - text: "Intermittent, slow, or stale? Do the polling math."
+        step: 5
+      - text: "Screenshot that. Or don't, and just watch this again at two in the morning."
+        step: 6
+
+  - id: 18-payoff
+    chapter: false
+    component: HmiTiles
+    props:
+      site: "SITE 01 — COMPRESSOR SKID"
+      tiles:
+        - { tag: "CMP01_DISCH_PRESS", label: "Discharge Pressure", value: "2.00", units: "PSI", truth: "1,250.0", cause: "Float word order" }
+        - { tag: "CMP01_SUCT_TEMP", label: "Suction Temperature", value: "6,548.6", units: "°F", truth: "-5.0", cause: "Signed vs unsigned" }
+        - { tag: "TK01_LEVEL", label: "Tank 01 Level", value: "48.0", units: "in", truth: "112.5", cause: "Off-by-one address" }
+      steps:
+        - { show: 3, flag: [0, 1, 2] }
+        - { truth: [0] }
+        - { truth: [0, 1] }
+        - { truth: [0, 1, 2] }
+        - { banner: "The link was never the problem." }
+    mascot:
+      - { step: 4, mood: smug, say: "Case closed." }
+    narration:
+      - "Back to Site zero one."
+      - text: "Discharge pressure. Word order. Twelve fifty, not two."
+        step: 1
+      - text: "Suction temperature. Signed. Minus five, not sixty-five hundred."
+        step: 2
+      - text: "Tank level. Off by one. One twelve and a half, not forty-eight. That forty-eight was the temperature."
+        step: 3
+      - text: "Green comm light the whole time. The link was never the problem."
+        step: 4
+
+  # ---------------------------------------------------------------- OUTRO
+  - id: 19-outro
+    chapter: "Next episode"
+    component: TitleCard
+    minDuration: 6
+    props:
+      series: "Why Won't It Talk?"
+      episode: "NEXT: EPISODE 02"
+      title: "Crimson → Logix"
+      subtitle: "EtherNet/IP vs Modbus TCP, and a tag map that survives the next tech"
+    narration:
+      - "Next time: Crimson to Logix. {EtherNet/IP|Ethernet I P} versus Modbus {TCP|T C P}, and how to build a tag map that survives the next tech."
+      - "If this saved you a truck roll, you know what to do. See you on the next one."
