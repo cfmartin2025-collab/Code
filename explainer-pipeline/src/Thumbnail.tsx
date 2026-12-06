@@ -21,11 +21,11 @@ export const Thumbnail: React.FC<ThumbnailProps> = ({ headline, sub, badge, mood
         <span style={{ padding: '6px 18px', borderRadius: 8, background: C.accent, color: C.bg, fontFamily: theme.font.sans, fontWeight: 800, fontSize: 30 }}>{theme.brand.series.toUpperCase()}</span>
         {badge && <span style={{ padding: '6px 18px', borderRadius: 8, border: `3px solid ${C.data}`, color: C.data, fontFamily: theme.font.mono, fontWeight: 800, fontSize: 28 }}>{badge}</span>}
       </div>
-      <div style={{ position: 'absolute', left: 60, top: 150, width: 860, fontFamily: theme.font.sans, fontWeight: 800, fontSize: 150, lineHeight: 0.95, color: C.text, letterSpacing: -4, whiteSpace: 'pre-line' }}>
+      <div style={{ position: 'absolute', left: 60, top: 140, width: 900, fontFamily: theme.font.sans, fontWeight: 800, fontSize: 132, lineHeight: 0.98, color: C.text, letterSpacing: -4, whiteSpace: 'pre-line' }}>
         {headline.split('|').map((part, i) => <span key={i} style={{ color: i % 2 ? C.accent : C.text }}>{part}</span>)}
       </div>
       {sub && <div style={{ position: 'absolute', left: 64, bottom: 60, fontFamily: theme.font.mono, fontSize: 44, fontWeight: 700, color: C.data }}>{sub}</div>}
-      <div style={{ position: 'absolute', right: 70, bottom: 40 }}><MascotFigure mood={mood} size={300} /></div>
+      <div style={{ position: 'absolute', right: 60, bottom: 40 }}><MascotFigure mood={mood} size={250} /></div>
     </AbsoluteFill>
   );
 };

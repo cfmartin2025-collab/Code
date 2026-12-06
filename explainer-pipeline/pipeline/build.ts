@@ -56,11 +56,12 @@ function run(cmd: string, args: string[], quiet = true) {
   return (r.stderr ?? '') + (r.stdout ?? '');
 }
 
-function hashDir(dirs: string[]): string {
+function hashDir(dirs: string[], exclude: string[] = []): string {
   const h = crypto.createHash('sha1');
   const walk = (d: string) => {
     for (const f of fs.readdirSync(d).sort()) {
       const p = path.join(d, f);
+      if (exclude.some((x) => p.endsWith(x))) continue;
       if (fs.statSync(p).isDirectory()) walk(p); else { h.update(p.replace(ROOT, '')); h.update(fs.readFileSync(p)); }
     }
   };
@@ -162,8 +163,9 @@ async function main() {
   if (flag('--tts-only')) return;
 
   // ---------- 3. Render scenes (cached) ----------
-  const codeHash = hashDir(['src', 'theme']);
-  const bundleDir = path.join(CACHE, 'bundle', codeHash);
+  // scene cache key ignores files that never affect scene pixels (thumbnail / draft badge)
+  const codeHash = hashDir(['src', 'theme'], ['Thumbnail.tsx', 'DraftBadge.tsx']);
+  const bundleDir = path.join(CACHE, 'bundle', hashDir(['src', 'theme']));
   let serveUrl = bundleDir;
   if (!fs.existsSync(path.join(bundleDir, 'index.html'))) {
     log('[3/5] Bundling Remotion project…');
