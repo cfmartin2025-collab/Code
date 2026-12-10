@@ -1,1 +1,2 @@
 *.zip
+!kit/skill-zips/*.zip
