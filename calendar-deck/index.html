@@ -35,6 +35,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .sync[data-s=live]{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .sync[data-s=sample]{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .sync[data-s=err]{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.st{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);white-space:nowrap}
 .sbar{max-width:1180px;margin:0 auto;padding:0 max(16px,3vw) 10px}
 .sbar input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);padding:0 14px;font-size:16px}
 
@@ -167,7 +168,7 @@ form.f{display:grid;gap:12px;margin-top:14px}
 <header class="top">
   <div class="bar">
     <div class="brand"><svg class="hex" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 11.5v17L20 37 5 28.5v-17z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 10v10l8 5" fill="none" stroke="#ff4fd8" stroke-width="2.5" stroke-linecap="round"/></svg><span class="bt">Command deck</span></div>
-    <span class="sync" id="sync" data-s="wait" role="img" aria-label="Connecting" title="Connecting to Apple Calendar…"></span>
+    <span class="st" id="stWrap" title="Connecting to Apple Calendar…"><span class="sync" id="sync" data-s="wait"></span><span id="stTxt">Connecting</span></span>
     <button class="ghost" id="sBtn" aria-label="Search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
     <button class="ghost" id="refresh" aria-label="Refresh"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
     <span class="clock" id="clock">--:--</span>
@@ -319,7 +320,7 @@ function sample(){
 /* ===== Connector ===== */
 const ERR={needs_reauth:'Apple Calendar needs reconnecting — claude.ai Settings → Connectors',server_not_connected:'Apple Calendar isn’t connected — check claude.ai Settings → Connectors',selection_required:'Pick which Apple Calendar connector to use',approval_required:'Calendar access needs your approval',not_in_manifest:'Calendar access is off for this page',blocked_by_policy:'Calendar read is unavailable here',server_unavailable:'Calendar server didn’t answer — retrying',held_export:'Connectors can’t run on this copy'};
 let needAppr=false;
-function setSync(s,txt){const prev=mode;mode=s;const el=$('sync');el.dataset.s=s;el.title=txt;el.setAttribute('aria-label',txt);if(s==='err'&&prev!=='err')toast(txt,true);if(s==='live'){needAppr=false}}
+function setSync(s,txt){const prev=mode;mode=s;$('sync').dataset.s=s;$('stWrap').title=txt;$('stTxt').textContent={live:'Live',sample:'Sample',err:'Offline',wait:'Connecting'}[s]||'';if(s==='err'&&prev!=='err')toast(txt,true);if(s==='live'){needAppr=false}}
 function ensureWindow(){
   if(!mcp) return;
   const ws=addD(monday(sel),-7), we=addD(ws,42);
