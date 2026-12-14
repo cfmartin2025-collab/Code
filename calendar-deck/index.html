@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Command deck calendar</title>
-<meta name="claude:search" content="A dark, futuristic family and work calendar dashboard with glowing color-coded lanes per person. It shows what is happening now and next, lets you add events straight to the calendar, a day timeline, a week strip with load meters, and an auto briefing that flags schedule conflicts, early starts, departure times and things to bring. Similar to a mission control board or ops console for a household schedule.">
+<meta name="claude:search" content="A dark, futuristic family and work calendar dashboard with glowing color-coded lanes per person. It shows what is happening now and next, lets you add and edit events straight in the calendar, a day timeline, a week strip with load meters, and an auto briefing that flags schedule conflicts, early starts, departure times and things to bring. Similar to a mission control board or ops console for a household schedule.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -141,6 +141,7 @@ kbd{font:12px "Chakra Petch",sans-serif;border:1px solid var(--line);border-radi
 .add:hover{filter:brightness(1.1)}
 form.f{display:grid;gap:12px;margin-top:14px}
 .f label{display:grid;gap:5px;font-size:13px;color:var(--dim)}
+.f :disabled{opacity:.5}
 .f input,.f select,.f textarea{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font:16px Inter,system-ui,sans-serif;color:var(--ink);width:100%}
 .f textarea{height:110px;padding:10px 12px;resize:vertical}
 .f .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -282,7 +283,7 @@ function norm(e){
   const s=all?dOnly(e.startISO||e.start):new Date(e.startISO||e.start);
   let en=all?dOnly(e.endISO||e.end||e.startISO):new Date(e.endISO||e.end||e.startISO);
   if(!(en>s)) en=all?addD(s,1):new Date(+s+36e5);
-  const o={key:(e.id||'')+'|'+cal+'|'+e.title+'|'+(e.startISO||e.start),title:String(e.title||'Untitled').trim()||'Untitled',cal,lane,all,s,e:en,loc:String(e.location||''),notes:String(e.notes||''),ro:!!e.readOnly,rec:!!e.recurring,age:e.turningAge};
+  const o={id:e.id?String(e.id):'',key:(e.id||'')+'|'+cal+'|'+e.title+'|'+(e.startISO||e.start),title:String(e.title||'Untitled').trim()||'Untitled',cal,lane,all,s,e:en,loc:String(e.location||''),notes:String(e.notes||''),ro:!!e.readOnly,rec:!!e.recurring,age:e.turningAge};
   o.kind=kindOf(o); o.job=jobOf(o); return o;
 }
 function kindOf(o){
@@ -468,8 +469,10 @@ function openEv(key){
     <div style="color:var(--dim)">${e.all?fD(e.s,{weekday:'long',month:'long',day:'numeric'})+(+e.e-+e.s>DAY?' – '+fD(addD(e.e,-1)):'')+' · all day':`${fD(e.s,{weekday:'long',month:'long',day:'numeric'})} · ${fT(e.s)}–${fT(e.e)} · ${dur(e.e-e.s)}`}</div>
     <dl class="kv">${row('Where',e.loc&&e.loc!==gps?e.loc:'',true)}${row('GPS',gps,true)}${row('AFE',j?.afe,true)}${row('WBS',j?.wbs,true)}${row('Engineer',j?.eng)}${row('Crew',j?.crew)}${row('Turning',e.age)}</dl>
     ${maps?`<p><a class="btn" href="${esc(maps)}" target="_blank" rel="noopener">${ic('pin')} Apple Maps</a>${gmaps?`<a class="btn" href="${esc(gmaps)}" target="_blank" rel="noopener">Google Maps</a>`:''}</p>`:''}
+    ${e.id&&!e.ro&&!e.pend?`<p><button class="btn add" id="editBtn">Edit event</button></p>`:e.ro?'<p class="hint">Read-only feed — change it in the app it comes from.</p>':e.pend?'<p class="hint">Syncing with iCloud — editing unlocks after the next refresh.</p>':''}
     ${e.notes?`<h3 style="color:var(--dim);font-size:15px;margin:18px 0 8px">Notes</h3><div class="notes"></div>`:''}`;
   const nb=$('dBody').querySelector('.notes'); if(nb) nb.textContent=e.notes;
+  const eb=$('editBtn'); if(eb) eb.onclick=()=>openAdd({edit:e});
   $('dlg').classList.add('open'); $('dClose').focus();
 }
 const closeEv=()=>$('dlg').classList.remove('open');
@@ -480,7 +483,7 @@ const offs=d=>{const m=-d.getTimezoneOffset(),a=Math.abs(m);return (m>=0?'+':'-'
 const isoL=d=>`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${offs(d)}`;
 const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const at=(dateStr,t)=>{const d=dOnly(dateStr),[h,m]=t.split(':').map(Number);return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m)};
-let saving=false, calsLoaded=false;
+let saving=false, calsLoaded=false, editing=null;
 async function loadCals(){
   if(calsLoaded||!mcp) return; calsLoaded=true;
   try{const r=await mcp.callTool(SERVER,'list_calendars',{},{cache:{staleTime:36e5,gcTime:6048e5}});const p=r.payload;
@@ -491,14 +494,15 @@ const calOpts=v=>CALS.map(c=>`<option${c===v?' selected':''}>${esc(c)}</option>`
 function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className='toast on'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',4500)}
 function openAdd(pre={}){
   if(!mcp){toast('Adding needs the Apple Calendar connector — open this page in Claude.',true);return}
-  const d=pre.date||sel, st=pre.start||new Date(d.getFullYear(),d.getMonth(),d.getDate(),9), en=new Date(+st+36e5);
-  const cal=pre.cal||store.get('lastCal','Chris');
+  const ed=pre.edit||null; editing=ed;
+  const d=ed?sod(ed.s):(pre.date||sel), st=ed&&!ed.all?ed.s:(pre.start||new Date(d.getFullYear(),d.getMonth(),d.getDate(),9)), en=ed&&!ed.all?ed.e:new Date(+st+36e5);
+  const cal=ed?ed.cal:(pre.cal||store.get('lastCal','Chris'));
   $('dBody').innerHTML=`<div class="who" style="--c:var(--cy)">${ic('star')}New event → iCloud</div>
   <h2 id="dTitle">Add to calendar</h2>
   <div class="pre">${PRESETS.map((x,i)=>`<button type="button" data-pre="${i}">${esc(x.n)}</button>`).join('')}</div>
   <form class="f" id="addF" autocomplete="off">
     <label>Title<input id="fTitle" required maxlength="200" placeholder="e.g. Crawford 38-7H — RTU swap"></label>
-    <label>Calendar<select id="fCal">${calOpts(CALS.includes(cal)?cal:CALS[0])}</select></label>
+    <label>Calendar<select id="fCal"${ed?' disabled':''}>${ed?`<option selected>${esc(cal)}</option>`:calOpts(CALS.includes(cal)?cal:CALS[0])}</select></label>
     <label>Date<input id="fDate" type="date" value="${ymd(d)}"></label>
     <label class="tog"><input id="fAll" type="checkbox">All day</label>
     <div class="two" id="fTimes"><label>Start<input id="fSt" type="time" step="300" value="${hm(st)}"></label><label>End<input id="fEn" type="time" step="300" value="${hm(en)}"></label></div>
@@ -508,7 +512,7 @@ function openAdd(pre={}){
     <div id="fWarn"></div>
     <button class="btn add go" id="fGo" type="submit">Add to calendar</button>
   </form>`;
-  $('dlg').classList.add('open'); $('fTitle').focus(); check(); loadCals();
+  $('dlg').classList.add('open'); if(ed) fillEdit(ed); $('fTitle').focus(); check(); if(!ed) loadCals();
 }
 function formVals(){
   const all=$('fAll').checked, date=$('fDate').value;
@@ -522,11 +526,12 @@ function check(){
   const v=formVals(); $('fTimes').hidden=$('fAll').checked;
   if(v.err){$('fHint').textContent=v.err;return}
   $('fHint').textContent=v.all?fD(v.s,{weekday:'long',month:'short',day:'numeric'})+' · all day':`${fD(v.s,{weekday:'short',month:'short',day:'numeric'})} · ${fT(v.s)}–${fT(v.e)} · ${dur(v.e-v.s)}${v.next?' · ends next day':''}`;
-  const hit=v.all?[]:events.filter(e=>!e.all&&e.s<v.e&&e.e>v.s);
+  const hit=v.all?[]:events.filter(e=>e!==editing&&!e.all&&e.s<v.e&&e.e>v.s);
   $('fWarn').innerHTML=hit.length?`<div class="warn">Overlaps ${hit.slice(0,3).map(e=>`${esc(e.lane.label)}: ${esc(e.title)} ${fT(e.s)}–${fT(e.e)}`).join(' · ')}${hit.length>3?` · +${hit.length-3} more`:''}</div>`:'';
 }
 async function submitAdd(ev){
   ev.preventDefault(); if(saving) return;
+  if(editing) return submitEdit();
   const title=$('fTitle').value.trim(), v=formVals();
   if(!title){$('fTitle').focus();return} if(v.err){toast(v.err,true);return}
   const cal=$('fCal').value, loc=$('fLoc').value.trim(), notes=$('fNotes').value.split('\n').filter(l=>l.replace(/[A-Za-z #]+:\s*(\||$)/g,'').trim()!==''||!/:/.test(l)).join('\n').trim();
@@ -546,6 +551,41 @@ async function submitAdd(ev){
       ||'No answer from iCloud — it may have been added. Refresh before trying again so you don’t get a duplicate.';
     toast(msg,true); if(!['tool_error','approval_required'].includes(c)) mcp.invalidate(SERVER,TOOL).catch(()=>{});
     go.disabled=false; go.textContent='Add to calendar';
+  }finally{saving=false}
+}
+function fillEdit(ed){
+  $('dTitle').textContent='Edit event'; document.querySelector('#dBody .who').lastChild.textContent='Editing · '+ed.cal;
+  document.querySelector('#dBody .pre').hidden=true;
+  $('fTitle').value=ed.title; $('fLoc').value=ed.loc; $('fNotes').value=ed.notes; $('fAll').checked=ed.all;
+  $('fGo').textContent='Save changes';
+  if(ed.rec){for(const id of ['fDate','fAll','fSt','fEn'])$(id).disabled=true;
+    $('fHint').insertAdjacentHTML('afterend','<div class="warn">This event repeats. Saving here changes every occurrence, so date and time are locked — move a single occurrence in the iPhone Calendar app.</div>')}
+}
+const cleanNotes=t=>t.split('\n').filter(l=>l.replace(/[A-Za-z #]+:\s*(\||$)/g,'').trim()!==''||!/:/.test(l)).join('\n').trim();
+async function submitEdit(){
+  const ed=editing, title=$('fTitle').value.trim(), v=formVals();
+  if(!title){$('fTitle').focus();return} if(v.err){toast(v.err,true);return}
+  const input={id:ed.id}, loc=$('fLoc').value.trim(), notes=cleanNotes($('fNotes').value);
+  if(title!==ed.title) input.title=title;
+  if(loc!==ed.loc.trim()) input.location=loc;
+  if(notes!==ed.notes.trim()) input.notes=notes;
+  if(!ed.rec){
+    if(v.all&&ed.all) v.e=addD(v.s,Math.max(1,Math.round((ed.e-ed.s)/DAY)));
+    if(v.all!==ed.all||+v.s!==+ed.s||+v.e!==+ed.e){input.allDay=v.all;input.start=v.all?ymd(v.s):isoL(v.s);input.end=v.all?ymd(v.e):isoL(v.e)}
+  }
+  if(Object.keys(input).length===1){toast('No changes to save');closeEv();return}
+  saving=true; const go=$('fGo'); go.disabled=true; go.textContent='Saving…';
+  try{
+    await mcp.callTool(SERVER,'update_event',input);
+    Object.assign(ed,{title,loc,notes,pend:true}); if(input.start){Object.assign(ed,{all:v.all,s:v.s,e:v.e})} ed.kind=kindOf(ed); ed.job=jobOf(ed);
+    closeEv(); go2(ed.s); toast(`Saved: ${title}`);
+    mcp.invalidate(SERVER,TOOL).catch(()=>{});
+  }catch(e){
+    const c=e?.code;
+    const msg={approval_required:'Editing needs your OK — allow Apple Calendar changes when Claude asks, then save again.',needs_reauth:ERR.needs_reauth,server_not_connected:ERR.server_not_connected,blocked_by_policy:'Editing events is unavailable here.',not_in_manifest:'Editing is turned off for this page.',tool_error:'iCloud refused it: '+(e?.message||'check the details'),held_export:e?.message||ERR.held_export}[c]
+      ||'No answer from iCloud — refresh to see whether the change saved.';
+    toast(msg,true); if(!['tool_error','approval_required'].includes(c)) mcp.invalidate(SERVER,TOOL).catch(()=>{});
+    go.disabled=false; go.textContent='Save changes';
   }finally{saving=false}
 }
 document.addEventListener('submit',e=>{if(e.target.id==='addF')submitAdd(e)});
