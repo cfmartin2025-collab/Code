@@ -352,7 +352,8 @@ function refresh(){if(mcp){setSync('wait','Refreshing…');mcp.invalidate(SERVER
 function insights(d){
   const out=[], todays=events.filter(e=>vis(e)&&onDay(e,d)), timed=todays.filter(e=>!e.all);
   const work=timed.filter(e=>e.lane.id==='me'), others=timed.filter(e=>e.lane.id!=='me');
-  for(const o of others) for(const w of work){
+  const now=new Date();
+  for(const o of others.filter(o=>o.s>now)) for(const w of work){
     if(o.s<w.e&&o.e>w.s) out.push({k:'alert',c:'#ff5d73',b:`${o.lane.label} needs a driver`,s:`${o.title} ${fT(o.s)} · you’re on ${w.title} till ${fT(w.e)}`,ev:o,hit:true});
     else if(o.s>=w.e&&o.s-w.e<45*6e4) out.push({k:'clock',c:'#ffd23f',b:`Tight · ${dur(o.s-w.e)} after you’re off`,s:`${o.lane.label}: ${o.title} ${fT(o.s)}`,ev:o});
   }
@@ -599,7 +600,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='t'||e.key==='T')go(new Date()); else if(e.key==='n'||e.key==='N'){e.preventDefault();openAdd()}
   else if(e.key==='/'){e.preventDefault();if($('sbar').hidden)$('sBtn').click();else $('q').focus()}
 });
-function tick(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});const t=sod(new Date());if(window._d&&!same(window._d,t)&&same(sel,window._d))sel=t;window._d=t;renderNext();renderAgenda()}
+function tick(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});const t=sod(new Date());if(window._d&&!same(window._d,t)&&same(sel,window._d))sel=t;window._d=t;renderNext();renderHeads();renderAgenda()}
 setInterval(tick,30000);
 
 /* ===== Boot ===== */
